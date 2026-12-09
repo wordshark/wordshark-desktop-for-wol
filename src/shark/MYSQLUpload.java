@@ -3438,7 +3438,7 @@ public class MYSQLUpload {
             if (ww[i].value.startsWith("(")) {
                 continue;
             }
-            words.add(getWordReference(tree, new word(ww[i].value.toLowerCase(),"publictopics"), -1, uploadType));
+            words.add(getWordReference(tree, new word(ww[i].value,"publictopics"), -1, uploadType));
         }     
         return words;
     }
@@ -3454,7 +3454,7 @@ public class MYSQLUpload {
         object.put("selects", selects);
         
         JSONObject sentences = new JSONObject();
-        sentences.put("desktopSelectIndex", ((JSONObject)selects.get(0)).get("desktopSelectIndex"));  
+        sentences.put("portingReferenceIndex", ((JSONObject)selects.get(0)).get("portingReferenceIndex"));  
         sentences.put("sentences", getSentenceReferences(tree, selects, 1, uploadType));  
         JSONArray references = new JSONArray();
         
@@ -3468,7 +3468,7 @@ public class MYSQLUpload {
         JSONArray references = new JSONArray();
         for (int j = 0; j < selects.size(); ++j) {
             JSONObject select = (JSONObject)selects.get(j);
-            int selectedIndex = (int)select.get("desktopSelectIndex");
+            int selectedIndex = (int)select.get("portingReferenceIndex");
             int postSelectIndex = selectedIndex + 1;
             int startLevel = tree.st.curr.levels[postSelectIndex];
             
@@ -3529,7 +3529,7 @@ public class MYSQLUpload {
         
         */
         sentence sent = (new sentence(tree.st.curr.names[i], null));
-        subSelect.put("desktopSelectIndex", selectIndex);
+        subSelect.put("portingReferenceIndex", selectIndex);
         subSelect.put("sentence", u.formatTextforUpload(sent.stripclozereplacewildcard()));
         
         subSelect.put("rightWords", getSentenceWords(tree, targetWords, getSentenceTargetImages(tree.st.curr.names[i])));
@@ -3600,7 +3600,8 @@ public class MYSQLUpload {
     
     JSONObject getSentenceSelect(int startIndex) {
         JSONObject subSelect = new JSONObject();
-        subSelect.put("desktopSelectIndex", startIndex);
+        subSelect.put("portingReferenceIndex", startIndex);
+        subSelect.put("portingGroupIndex", 0);
         subSelect.put("select_count", 1);
         return subSelect;
     } 
@@ -3622,10 +3623,10 @@ public class MYSQLUpload {
         JSONArray references = new JSONArray();
         for (int j = 0; j < selects.size(); ++j) {
             JSONObject select = (JSONObject)selects.get(j);
-            int selectIndex = (int)select.get("desktopSelectIndex");            
+            int selectIndex = (int)select.get("portingReferenceIndex");            
             JSONObject reference = new JSONObject();
             reference.put("sounds", getSoundReferenceArrayFromCsv(tree, getPostColonText(tree.st.curr.names[selectIndex]), uploadType));
-            reference.put("desktopSelectIndex", selectIndex);
+            reference.put("portingReferenceIndex", selectIndex);
             references.add(reference);
         }
         return references;
@@ -3643,7 +3644,8 @@ public class MYSQLUpload {
     
     JSONObject getPhonicDistractorsSelect(saveTree1 st, int startIndex) {
         JSONObject subSelect = new JSONObject();
-        subSelect.put("desktopSelectIndex", startIndex);
+        subSelect.put("portingReferenceIndex", startIndex);
+        subSelect.put("portingGroupIndex", 0);
         return subSelect;
     }     
 
@@ -3663,9 +3665,9 @@ public class MYSQLUpload {
         JSONArray references = new JSONArray();
         for (int j = 0; j < selects.size(); ++j) {
             JSONObject select = (JSONObject)selects.get(j);
-            int index = (int)select.get("desktopSelectIndex");
+            int index = (int)select.get("portingReferenceIndex");
             JSONObject reference = new JSONObject();
-            reference.put("desktopSelectIndex", index);
+            reference.put("portingReferenceIndex", index);
             JSONArray words = new JSONArray();
             
             int postSelectIndex = index + 1;
@@ -3732,7 +3734,7 @@ public class MYSQLUpload {
         reference.put("exclude_unit_test", isExcludedFromUnitText(tree, w, uploadType));
 
         if(selectIndex >= 0){
-            reference.put("desktopSelectIndex", selectIndex);
+            reference.put("portingReferenceIndex", selectIndex);
         }
         
         return reference;
@@ -3832,7 +3834,8 @@ public class MYSQLUpload {
     
     JSONObject getPairsSubSelect(saveTree1 st, int startIndex) {
         JSONObject subSelect = new JSONObject();
-        subSelect.put("desktopSelectIndex", startIndex);
+        subSelect.put("portingReferenceIndex", startIndex);
+        subSelect.put("portingGroupIndex", 0);
         return subSelect;
     }     
     
@@ -3842,8 +3845,16 @@ public class MYSQLUpload {
             if(tree.st.curr.levels[i] == 1){
                 if(isGamesNode(tree.st.curr.names[i]) && tree.st.curr.names[i].toLowerCase().contains(getGameNameFromType(uploadType))){
                     object.put("top", getGroupOneTop());
-                    selectGameDetails sgd = getSelectGameDetails(tree, uploadType);
-                    JSONArray subSelects = getHeadingGameSubSelects(tree, sgd);
+                    selectGameDetails sgd[] = getSelectGameDetails(tree, uploadType);
+                    JSONArray subSelects = new JSONArray();
+                    int count = 0;
+                    for (int j = 0; j < sgd.length; ++j) {
+                        JSONArray subs = getHeadingGameSubSelects(tree, sgd[j], j, count);
+                        for (int k = 0; k < subs.size(); ++k) {
+                            subSelects.add(subs.get(k));
+                            count++;
+                        }   
+                    }                         
                     object.put("selects", subSelects);
                     object.put("references", getHeadingGameReferences(tree, subSelects, sgd, uploadType));
                 }
@@ -3872,18 +3883,22 @@ public class MYSQLUpload {
         return null;
     }   
     
-    JSONArray getHeadingGameReferences(treeDetails tree, JSONArray selects, selectGameDetails sgd, String uploadType) {
+    JSONArray getHeadingGameReferences(treeDetails tree, JSONArray selects, selectGameDetails sgd[], String uploadType) {
         JSONArray references = new JSONArray();
-        for (int i = 0; i < sgd.groups.length; ++i) {
-            selectGameDetails.selectGameBucket sgb = sgd.groups[i];
-            JSONObject select = new JSONObject();
-            select.put("name", sgb.heading);
-            select.put("headingSoundFile", sgb.headingSoundFile);
-            select.put("select_count", sgb.selectNo);
-            String patterns[] = getPatternsStringsFromSelect((JSONObject)selects.get(i));
-            select.put("words", getWordReferenceArrayFromArray(tree, sgb.words, patterns, uploadType));
-            select.put("desktopSelectIndex", i);
-            references.add(select);
+        int count = 0;
+        for (int j = 0; j < sgd.length; ++j) {
+            for (int i = 0; i < sgd[j].groups.length; ++i) {
+                selectGameDetails.selectGameBucket sgb = sgd[j].groups[i];
+                JSONObject select = new JSONObject();
+                select.put("name", sgb.heading);
+                select.put("headingSoundFile", sgb.headingSoundFile);
+                select.put("select_count", sgb.selectNo);
+                String patterns[] = getPatternsStringsFromSelect((JSONObject)selects.get(i));
+                select.put("words", getWordReferenceArrayFromArray(tree, sgb.words, patterns, uploadType));
+                select.put("portingReferenceIndex", count);
+                references.add(select);
+                count++;
+            }
         }
         return references;
     } 
@@ -3901,22 +3916,24 @@ public class MYSQLUpload {
         return patternStrings;
     }     
     
-    JSONArray getHeadingGameSubSelects(treeDetails tree, selectGameDetails sgd) {
+    JSONArray getHeadingGameSubSelects(treeDetails tree, selectGameDetails sgd, int groupIndex, int referenceIndex) {
         JSONArray selects = new JSONArray();
         for (int i = 0; i < sgd.groups.length; ++i) {
             selectGameDetails.selectGameBucket dd = sgd.groups[i];
-            selects.add(getHeadingGameSubSelect(tree, dd, i));
+            selects.add(getHeadingGameSubSelect(tree, dd, referenceIndex, groupIndex));
+            referenceIndex++;
         }  
         return selects.size() > 0 ? selects : null;
     } 
 	    
-    JSONObject getHeadingGameSubSelect(treeDetails tree, selectGameDetails.selectGameBucket sgb, int index) {
+    JSONObject getHeadingGameSubSelect(treeDetails tree, selectGameDetails.selectGameBucket sgb, int referenceIndex, int groupIndex) {
         JSONObject subSelect = new JSONObject();
         JSONArray patterns = getHeadingPatterns(tree, sgb);
         if(!patterns.isEmpty()){
             subSelect.put("patterns", patterns);
         }
-        subSelect.put("desktopSelectIndex", index);
+        subSelect.put("portingReferenceIndex", referenceIndex);
+        subSelect.put("portingGroupIndex", groupIndex);
         return subSelect;
     }
     
@@ -3973,7 +3990,7 @@ public class MYSQLUpload {
         
         for (int j = 0; j < selects.size(); ++j) {
             JSONObject select = (JSONObject)selects.get(j);
-            int postSelectIndex = (int)select.get("desktopSelectIndex") + 1;
+            int postSelectIndex = (int)select.get("portingReferenceIndex") + 1;
             int startLevel = tree.st.curr.levels[postSelectIndex];
             int startAllOrNoneLevel = tree.st.curr.levels[postSelectIndex];
             int startSelectNoLevel = tree.st.curr.levels[postSelectIndex];
@@ -4089,7 +4106,7 @@ public class MYSQLUpload {
         if(selectNo > 0){
            reference.put("select_count", selectNo); 
         }
-        reference.put("desktopSelectIndex", (int)select.get("desktopSelectIndex"));
+        reference.put("portingReferenceIndex", (int)select.get("portingReferenceIndex"));
         reference.put("desktoplastIndex", i--);
         return reference;
     }     
@@ -4190,7 +4207,8 @@ public class MYSQLUpload {
     JSONObject getExtendedSubSelect(saveTree1 st, int startIndex) {
         JSONObject subSelect = new JSONObject();
         subSelect.put("select_count", getSelectNoFromSelectString(st.curr.names[startIndex]));
-        subSelect.put("desktopSelectIndex", startIndex);
+        subSelect.put("portingReferenceIndex", startIndex);
+        subSelect.put("portingGroupIndex", 0);
         return subSelect;
     }     
     
@@ -4250,7 +4268,7 @@ public class MYSQLUpload {
         return null;
     }  
     
-    selectGameDetails getSelectGameDetails(treeDetails tree,String uploadType) {
+    selectGameDetails[] getSelectGameDetails(treeDetails tree,String uploadType) {
         String ngs[] = new String[1];
         
         ngs[0] = getGameNameFromType(uploadType);   
@@ -4276,7 +4294,7 @@ public class MYSQLUpload {
                     allocNoGood,
                     allocNoBad,
                     this
-                    )[0];
+                    );
             }
             return null;
         }
