@@ -3893,7 +3893,7 @@ public class MYSQLUpload {
                 select.put("name", sgb.heading);
                 select.put("headingSoundFile", sgb.headingSoundFile);
                 select.put("select_count", sgb.selectNo);
-                String patterns[] = getPatternsStringsFromSelect((JSONObject)selects.get(i));
+                String patterns[] = getPatternsStringsFromSelect((JSONObject)selects.get(count));
                 select.put("words", getWordReferenceArrayFromArray(tree, sgb.words, patterns, uploadType));
                 select.put("portingReferenceIndex", count);
                 references.add(select);
